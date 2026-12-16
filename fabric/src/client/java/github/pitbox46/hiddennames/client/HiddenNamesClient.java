@@ -1,12 +1,11 @@
 package github.pitbox46.hiddennames.client;
 
 import com.mojang.logging.LogUtils;
-import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.client.ConfigScreenFactoryRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v6.client.ConfigScreenFactoryRegistry;
 import github.pitbox46.hiddennames.network.BlocksHidePacket;
 import github.pitbox46.hiddennames.network.NameDataSyncPacket;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
-import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 import org.slf4j.Logger;
 
 public class HiddenNamesClient implements ClientModInitializer {
@@ -15,7 +14,7 @@ public class HiddenNamesClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        ConfigScreenFactoryRegistry.INSTANCE.register(MODID, ConfigurationScreen::new);
+        ConfigScreenFactoryRegistry.INSTANCE.register(MODID);
 
         ClientPlayNetworking.registerGlobalReceiver(BlocksHidePacket.TYPE, ((payload, context) -> {
             context.client().execute(() -> ClientPayloadHandler.handle(payload, context));

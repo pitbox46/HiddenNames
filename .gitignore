@@ -5,3 +5,7 @@
 /repo/
 /run/
 /runs/
+
+/fabric/.gradle/
+/fabric/build/
+/fabric/run/

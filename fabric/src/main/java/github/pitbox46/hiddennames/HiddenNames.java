@@ -1,6 +1,7 @@
 package github.pitbox46.hiddennames;
 
-import fuzs.forgeconfigapiport.fabric.api.neoforge.v4.NeoForgeConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.api.v6.ConfigRegistry;
+import fuzs.forgeconfigapiport.fabric.fml.config.ModConfig;
 import github.pitbox46.hiddennames.commands.AnimationArgument;
 import github.pitbox46.hiddennames.commands.ModCommands;
 import github.pitbox46.hiddennames.data.Animation;
@@ -9,28 +10,25 @@ import github.pitbox46.hiddennames.data.NameData;
 import github.pitbox46.hiddennames.network.BlocksHidePacket;
 import github.pitbox46.hiddennames.network.NameDataSyncPacket;
 import net.fabricmc.api.ModInitializer;
-import net.fabricmc.fabric.api.command.v2.ArgumentTypeRegistry;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerEntityEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLevelEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerWorldEvents;
 import net.fabricmc.fabric.api.event.registry.FabricRegistryBuilder;
 import net.fabricmc.fabric.api.event.registry.RegistryAttribute;
 import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking;
-import net.minecraft.ChatFormatting;
-import net.minecraft.commands.synchronization.SingletonArgumentInfo;
 import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.scores.PlayerTeam;
 import net.minecraft.world.scores.Team;
-import net.neoforged.fml.config.ModConfig;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.jetbrains.annotations.Nullable;
@@ -45,24 +43,24 @@ public class HiddenNames implements ModInitializer {
 
     //region Registries
     public static final ResourceKey<Registry<Animation>> ANIMATION_REGISTRY_KEY =
-            ResourceKey.createRegistryKey(ResourceLocation.fromNamespaceAndPath(MODID, "animations"));
+            ResourceKey.createRegistryKey(Identifier.fromNamespaceAndPath(MODID, "animations"));
     public static final Registry<Animation> ANIMATION_REGISTRY = FabricRegistryBuilder
-            .createDefaulted(ANIMATION_REGISTRY_KEY, ResourceLocation.fromNamespaceAndPath(MODID, "null"))
+            .createDefaulted(ANIMATION_REGISTRY_KEY, Identifier.fromNamespaceAndPath(MODID, "null"))
             .attribute(RegistryAttribute.SYNCED)
             .buildAndRegister();
     //endregion Registries
 
     public void registerConfig() {
-        NeoForgeConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.SERVER, Config.SERVER_CONFIG);
-        NeoForgeConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.CLIENT, Config.CLIENT_CONFIG);
+        ConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.SYNCED, Config.SERVER_CONFIG, "hiddennames-server.toml");
+        ConfigRegistry.INSTANCE.register(MODID, ModConfig.Type.CLIENT, Config.CLIENT_CONFIG);
     }
 
     public void registerPackets() {
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
                 BlocksHidePacket.TYPE,
                 BlocksHidePacket.CODEC
         );
-        PayloadTypeRegistry.playS2C().register(
+        PayloadTypeRegistry.clientboundPlay().register(
                 NameDataSyncPacket.TYPE,
                 NameDataSyncPacket.CODEC
         );
@@ -73,11 +71,7 @@ public class HiddenNames implements ModInitializer {
         CommandRegistrationCallback.EVENT.register(((dispatcher, registryAccess, environment) -> ModCommands.register(dispatcher, registryAccess)));
         registerPackets();
         registerConfig();
-        ArgumentTypeRegistry.registerArgumentType(
-                ResourceLocation.fromNamespaceAndPath(MODID, "animation_arg"),
-                AnimationArgument.class,
-                SingletonArgumentInfo.contextFree(AnimationArgument::animationArgument)
-        );
+        Registry.register(BuiltInRegistries.COMMAND_ARGUMENT_TYPE, Identifier.fromNamespaceAndPath(MODID, "animation_arg"), AnimationArgument.TYPE);
         Animations.init();
 
         ServerLifecycleEvents.SERVER_STARTED.register(s -> {
@@ -98,7 +92,7 @@ public class HiddenNames implements ModInitializer {
                 NameData.sendSyncData();
             }
         });
-        ServerWorldEvents.UNLOAD.register((s, world) -> {
+        ServerLevelEvents.UNLOAD.register((s, world) -> {
             if (HiddenNames.JSON != null) {
                 try {
                     HiddenNames.JSON.saveToJson();
@@ -125,22 +119,22 @@ public class HiddenNames implements ModInitializer {
      * @return The name with team colors if the config option is set to have team colors override
      */
     public static MutableComponent getCorrectedName(Component name, @Nullable Team team) {
-        ChatFormatting color;
+
         MutableComponent nameCopy = name.copy();
-        if (Config.TEAM_OVERRIDE.get() && team != null && (color = team.getColor()) != ChatFormatting.RESET) {
-            nameCopy = nameCopy.withColor(color.getColor());
+        if (Config.TEAM_OVERRIDE.get() && team != null && team.getColor().isPresent()) {
+            nameCopy = nameCopy.withColor(team.getColor().orElseThrow().rgb());
         }
         return nameCopy;
     }
 
     public static Component getFullNameplate(Component name, @Nullable Team team) {
         if (team instanceof PlayerTeam playerTeam) {
-            ChatFormatting chatformatting = team.getColor();
+            var color = team.getColor();
             MutableComponent prefix = playerTeam.getPlayerPrefix().copy();
             MutableComponent suffix = playerTeam.getPlayerSuffix().copy();
-            if (chatformatting != ChatFormatting.RESET) {
-                prefix.withStyle(chatformatting);
-                suffix.withStyle(chatformatting);
+            if (color.isPresent()) {
+                prefix.withColor(color.orElseThrow().rgb());
+                suffix.withColor(color.orElseThrow().rgb());
             }
             return Component.empty().append(prefix).append(name).append(suffix);
         }
