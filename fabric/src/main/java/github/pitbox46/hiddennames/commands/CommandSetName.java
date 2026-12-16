@@ -7,17 +7,21 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import github.pitbox46.hiddennames.Config;
 import github.pitbox46.hiddennames.data.Animation;
 import github.pitbox46.hiddennames.data.NameData;
-import net.minecraft.ChatFormatting;
+import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.arguments.ColorArgument;
 import net.minecraft.commands.arguments.ComponentArgument;
 import net.minecraft.commands.arguments.EntityArgument;
+import net.minecraft.commands.arguments.TeamColorArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.permissions.PermissionCheck;
+import net.minecraft.server.permissions.PermissionLevel;
+import net.minecraft.server.permissions.Permissions;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.scores.TeamColor;
 
 import java.util.Collection;
 import java.util.Collections;
@@ -27,12 +31,12 @@ public class CommandSetName {
     public static ArgumentBuilder<CommandSourceStack, ?> register(CommandDispatcher<CommandSourceStack> dispatcher, CommandBuildContext context) {
         return buildSetName(
                 Commands.literal("setName")
-                        .requires(cs -> cs.hasPermission(Config.CHANGE_OWN_NAME_LEVEL.get())),
+                        .requires(PermissionPredicates.custom(ctx -> ctx.permissionLevel().isEqualOrHigherThan(PermissionLevel.byId(Config.CHANGE_OWN_NAME_LEVEL.get())), false)),
                 ctx -> ctx.getSource().getPlayer()==null ? Collections.emptySet():Collections.singleton(ctx.getSource().getPlayer()),
                 context
         ).then(buildSetName(
                 Commands.argument("players1", EntityArgument.players())
-                        .requires(cs -> cs.hasPermission(2)),
+                        .requires(Commands.hasPermission(new PermissionCheck.Require(Permissions.COMMANDS_GAMEMASTER))),
                 ctx -> {
                     try {
                         return EntityArgument.getPlayers(ctx, "players1");
@@ -45,19 +49,19 @@ public class CommandSetName {
     }
 
     private static ArgumentBuilder<CommandSourceStack, ?> buildSetName(ArgumentBuilder<CommandSourceStack, ?> builder, Function<CommandContext<CommandSourceStack>, Collection<ServerPlayer>> getPlayers, CommandBuildContext context) {
-        return builder.then(Commands.argument("color1", ColorArgument.color())
+        return builder.then(Commands.argument("color1", TeamColorArgument.teamColor())
                         .then(Commands.argument("animation1", AnimationArgument.animationArgument())
-                                .then(Commands.argument("name1", ComponentArgument.textComponent(context))
+                                .then(Commands.argument("name1", ComponentArgument.textComponent())
                                         .executes(ctx -> {
                                             for (Player player : getPlayers.apply(ctx)) {
-                                                MutableComponent displayName = ctx.getArgument("name1", Component.class).copy().withStyle(ctx.getArgument("color1", ChatFormatting.class));
+                                                MutableComponent displayName = ctx.getArgument("name1", Component.class).copy().withColor(ctx.getArgument("color1", TeamColor.class).rgb());
                                                 NameData.DATA.put(player.getUUID(), new NameData(player.getUUID(), displayName, ctx.getArgument("animation1", Animation.class)));
                                             }
                                             NameData.sendSyncData();
                                             return 0;
                                         }))))
                 .then(Commands.literal("name")
-                        .then(Commands.argument("name1", ComponentArgument.textComponent(context))
+                        .then(Commands.argument("name1", ComponentArgument.textComponent())
                                 .executes(ctx -> {
                                     for (Player player : getPlayers.apply(ctx)) {
                                         Component previous = NameData.DATA.get(player.getUUID()).getDisplayName();
@@ -70,13 +74,13 @@ public class CommandSetName {
                                     return 0;
                                 })))
                 .then(Commands.literal("color")
-                        .then(Commands.argument("color1", ColorArgument.color())
+                        .then(Commands.argument("color1", TeamColorArgument.teamColor())
                                 .executes(ctx -> {
                                     for (Player player : getPlayers.apply(ctx)) {
                                         Component previous = NameData.DATA.get(player.getUUID()).getDisplayName();
                                         Component newName = Component
                                                 .literal(previous.getString())
-                                                .withStyle(ctx.getArgument("color1", ChatFormatting.class));
+                                                .withColor(ctx.getArgument("color1", TeamColor.class).rgb());
                                         NameData.DATA.get(player.getUUID()).setDisplayName(newName);
                                     }
                                     NameData.sendSyncData();

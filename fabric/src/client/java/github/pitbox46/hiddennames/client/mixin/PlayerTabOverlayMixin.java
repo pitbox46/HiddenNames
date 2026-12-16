@@ -21,9 +21,9 @@ public abstract class PlayerTabOverlayMixin {
      */
     @Overwrite
     public Component getNameForDisplay(PlayerInfo playerInfo) {
-        if (NameData.DATA.containsKey(playerInfo.getProfile().getId())) {
+        if (NameData.DATA.containsKey(playerInfo.getProfile().id())) {
             Component name = HiddenNames.getCorrectedName(
-                    NameData.DATA.get(playerInfo.getProfile().getId()).getDisplayName(),
+                    NameData.DATA.get(playerInfo.getProfile().id()).getDisplayName(),
                     playerInfo.getTeam()
             );
             return this.decorateName(playerInfo, PlayerTeam.formatNameForTeam(playerInfo.getTeam(), name));
@@ -31,6 +31,6 @@ public abstract class PlayerTabOverlayMixin {
 
         return playerInfo.getTabListDisplayName() != null
                 ? this.decorateName(playerInfo, playerInfo.getTabListDisplayName().copy())
-                : this.decorateName(playerInfo, PlayerTeam.formatNameForTeam(playerInfo.getTeam(), Component.literal(playerInfo.getProfile().getName())));
+                : this.decorateName(playerInfo, PlayerTeam.formatNameForTeam(playerInfo.getTeam(), Component.literal(playerInfo.getProfile().name())));
     }
 }

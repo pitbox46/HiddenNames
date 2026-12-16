@@ -2,13 +2,14 @@ package github.pitbox46.hiddennames.data;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import github.pitbox46.hiddennames.Config;
 import github.pitbox46.hiddennames.HiddenNames;
 import github.pitbox46.hiddennames.PlayerDuck;
 import github.pitbox46.hiddennames.network.NameDataSyncPacket;
-import net.minecraft.core.RegistryAccess;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.ComponentSerialization;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import org.jetbrains.annotations.NotNull;
 
@@ -17,7 +18,6 @@ import java.util.Map;
 import java.util.UUID;
 
 public class NameData {
-    public static final Component.SerializerAdapter COMPONENT_SERIALIZER = new Component.SerializerAdapter(RegistryAccess.EMPTY);
     /**
      * Instead of failing hard, we prefer to compute an error name
      */
@@ -77,15 +77,15 @@ public class NameData {
     //region Serial
     public JsonObject serialize(JsonObject json) {
         json.addProperty("uuid", uuid.toString());
-        json.add("displayName", COMPONENT_SERIALIZER.serialize(displayName, Component.class, null));
+        json.add("displayName", ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, displayName).getOrThrow());
         json.addProperty("animation", animation.key().toString());
         return json;
     }
 
     public static NameData deserialize(JsonObject json) {
         UUID uuid = UUID.fromString(json.getAsJsonPrimitive("uuid").getAsString());
-        Component component = COMPONENT_SERIALIZER.deserialize(json.get("displayName"), Component.class, null);
-        Animation animation = HiddenNames.ANIMATION_REGISTRY.get(ResourceLocation.parse(json.getAsJsonPrimitive("animation").getAsString()));
+        Component component = ComponentSerialization.CODEC.parse(JsonOps.INSTANCE, json.get("displayName")).getOrThrow();
+        Animation animation = HiddenNames.ANIMATION_REGISTRY.getValue(Identifier.parse(json.getAsJsonPrimitive("animation").getAsString()));
         return new NameData(uuid, component, animation);
     }
 

@@ -2,7 +2,6 @@ package github.pitbox46.hiddennames.client.mixin;
 
 import github.pitbox46.hiddennames.Config;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.entity.LivingEntityRenderer;
 import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -12,16 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 @Mixin(LivingEntityRenderer.class)
 public class LivingEntityRendererMixin {
-    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;)Z", at = @At(value = "RETURN", ordinal = 6), cancellable = true)
-    private void shouldShowName(LivingEntity livingEntity, CallbackInfoReturnable<Boolean> cir) {
-        Minecraft minecraft = Minecraft.getInstance();
-        LocalPlayer localPlayer = minecraft.player;
-        boolean bl = !livingEntity.isInvisibleTo(localPlayer);
-        cir.setReturnValue(
-                Minecraft.renderNames() &&
-                        (livingEntity != minecraft.getCameraEntity() || Config.SHOW_OWN.get()) &&
-                        bl &&
-                        !livingEntity.isVehicle()
-        );
+    @Inject(method = "shouldShowName(Lnet/minecraft/world/entity/LivingEntity;D)Z", at = @At("RETURN"), cancellable = true)
+    private void hiddenNames$showOwn(LivingEntity entity, double distance, CallbackInfoReturnable<Boolean> cir) {
+        Minecraft mc = Minecraft.getInstance();
+        if (entity == mc.getCameraEntity() && Config.SHOW_OWN.get() && !mc.gui.hud.isHidden() && !entity.isInvisibleTo(mc.player) && !entity.isVehicle() && (!entity.isDiscrete() || distance < 1024)) cir.setReturnValue(true);
     }
 }
